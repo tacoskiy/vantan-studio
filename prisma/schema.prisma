@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  student
+  teacher
+  admin
+}
+
+enum ProjectMemberRole {
+  owner
+  member
+}
+
+enum ReportStatus {
+  pending
+  reviewed
+  dismissed
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  slackUserId        String             @unique
+  slackTeamId        String
+  email              String             @unique
+  name               String
+  username           String             @unique
+  avatar             String?
+  bio                String?
+  role               UserRole           @default(student)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  accounts           Account[]
+  sessions           Session[]
+  projectsOwned      Project[]
+  projectMembers     ProjectMember[]
+  projectInvites     ProjectInvite[]    @relation("ProjectInviteCreator")
+  posts              Post[]             @relation("PostAuthor")
+  deletedPosts       Post[]             @relation("PostDeletedBy")
+  comments           Comment[]
+  likes              Like[]
+  reports            Report[]           @relation("ReportReporter")
+  reviewedReports    Report[]           @relation("ReportReviewer")
+  projectStates      UserProjectState[]
+}
+
+model Account {
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?            @db.Text
+  access_token       String?            @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?            @db.Text
+  session_state      String?
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+model Project {
+  id            String             @id @default(cuid())
+  name          String
+  description   String             @db.Text
+  thumbnail     String?
+  ownerId       String
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  owner         User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members       ProjectMember[]
+  invites       ProjectInvite[]
+  posts         Post[]
+  userStates    UserProjectState[]
+}
+
+model ProjectMember {
+  id          String            @id @default(cuid())
+  projectId   String
+  userId      String
+  role        ProjectMemberRole @default(member)
+  createdAt   DateTime          @default(now())
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+model ProjectInvite {
+  id          String   @id @default(cuid())
+  projectId   String
+  token       String   @unique
+  createdBy   String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator     User     @relation("ProjectInviteCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+}
+
+model Post {
+  id          String    @id @default(cuid())
+  authorId    String
+  projectId   String?
+  title       String
+  text        String    @db.Text
+  imageUrl    String
+  contentMd   String?   @db.LongText
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  deletedBy   String?
+  author      User      @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  deletedUser User?     @relation("PostDeletedBy", fields: [deletedBy], references: [id], onDelete: SetNull)
+  comments    Comment[]
+  likes       Like[]
+  reports     Report[]
+
+  @@index([createdAt])
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  postId       String
+  authorId     String
+  text         String   @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  post         Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author       User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Like {
+  id          String   @id @default(cuid())
+  postId      String
+  userId      String
+  createdAt   DateTime @default(now())
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  postId      String
+  reporterId  String
+  reason      String       @db.Text
+  status      ReportStatus @default(pending)
+  createdAt   DateTime     @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+  post        Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporter    User         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewer    User?        @relation("ReportReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+}
+
+model UserProjectState {
+  id          String   @id @default(cuid())
+  userId      String
+  projectId   String
+  lastSeenAt  DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
