@@ -10,6 +10,11 @@ if (process.env.AUTH_URL) {
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(process.cwd()),
   allowedDevOrigins,
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "10mb",
+    },
+  },
   images: {
     remotePatterns: [
       {

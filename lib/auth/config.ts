@@ -52,12 +52,12 @@ export const authConfig: NextAuthConfig = {
   },
   pages: {
     signIn: "/login",
+    error: "/auth/error",
   },
   providers: [
     Slack({
       clientId: process.env.SLACK_CLIENT_ID,
       clientSecret: process.env.SLACK_CLIENT_SECRET,
-      allowDangerousEmailAccountLinking: true,
     }),
   ],
   callbacks: {
